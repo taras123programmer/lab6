@@ -37,13 +37,17 @@ def send_email_confirmation(email, token):
     msg["From"] = sender_email
     msg["To"] = receiver_email
 
-    #Використовуємо локальний SMTP сервер для тестування
-    with smtplib.SMTP("localhost", 1025) as server:
+    # #Використовуємо локальний SMTP сервер для тестування
+    # with smtplib.SMTP("localhost", 1025) as server:
+    #     server.sendmail(sender_email, receiver_email, msg.as_string())
+    with smtplib.SMTP("smtp.gmail.com", 587) as server:
+        server.starttls()
+        server.login("taras.ivankiv.22@pnu.edu.ua", "qgzq nmlo evqu glrj")
         server.sendmail(sender_email, receiver_email, msg.as_string())
 
 
 def confirm_email(user):
-    new_token = AuthToken(user_id=user.id, token=''.join( str(random.randrange(0, 9)) for i in range(5)))
+    new_token = AuthToken(user_id=user.id, type=1, token=''.join( str(random.randrange(0, 9)) for i in range(5)))
     db.session.add(new_token)
     db.session.commit()
 
@@ -52,7 +56,7 @@ def confirm_email(user):
     return new_token.token
 
 def confirm_email_token(user_id, token):
-    auth_token = AuthToken.query.filter_by(user_id=user_id).first()
+    auth_token = AuthToken.query.filter_by(user_id=user_id, type=1).first()
     if not auth_token:
         return abort(400)
 
@@ -107,3 +111,43 @@ def create_captcha():
     b64 = base64.b64encode(data).decode("utf-8")
 
     return random_text, b64
+
+
+def send_password_restoration_email(email):
+    user = User.query.filter_by(email=email).first()
+    if not user:
+        return None
+
+    new_token = AuthToken(user_id=user.id, type=2, token=''.join( str(random.randrange(0, 9)) for i in range(10)))
+    db.session.add(new_token)
+    db.session.commit()
+
+    send_email_confirmation(email, new_token.token)
+
+    return user.id
+
+
+def confirm_email_token_1(user_id, token):
+    auth_token = AuthToken.query.filter_by(user_id=user_id, type=2).first()
+    if not auth_token:      
+        return abort(400)
+
+    if auth_token.token == token:
+        db.session.delete(auth_token)
+        db.session.commit()
+        flask_login.login_user(User.query.filter_by(id=user_id).first())
+        return True
+    else:
+        return False
+    
+def reset_password(user_id, new_password):
+    user = User.query.filter_by(id=user_id).first()
+    if not user:
+        return False
+
+    hashed_password = bcrypt.generate_password_hash(new_password)
+    user.password = hashed_password
+    db.session.commit()
+    return True
+
+

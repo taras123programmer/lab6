@@ -6,8 +6,11 @@ class User(db.Model, UserMixin):
 
     id = db.Column(db.Integer, primary_key=True, nullable=False)
     email = db.Column(db.String(255), nullable=False, index=True)
-    password = db.Column(db.String(255), nullable=False)
+    password = db.Column(db.String(255), nullable=True)
     is_confirmed = db.Column(db.Boolean, default=False)
+    google_id = db.Column(db.String(150), nullable=True)
+    oauth = db.Column(db.Boolean, default=False)
+
 
 class AuthToken(db.Model):
     __tablename__ = "AuthToken"
@@ -15,6 +18,8 @@ class AuthToken(db.Model):
     id = db.Column(db.Integer, primary_key=True, nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey('User.id'), nullable=False)
     token = db.Column(db.String(255), nullable=False, unique=True)
+    type = db.Column(db.Integer, nullable=True)  # e.g., 'email_confirmation', 'password_reset'
+    expire = db.Column(db.DateTime, nullable=True)
 
 class FailLogin(db.Model):
     __tablename__ = "FailLogin"

@@ -1,9 +1,9 @@
 from flask import *
 from flask import current_app as app
-from app import user_service
+from app import user_service, google
 from app.models import User
 import re
-from flask_login import current_user, logout_user
+from flask_login import current_user, login_required, logout_user
 
 password_pattern = r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$'
 
@@ -87,3 +87,63 @@ def confirm_email():
  
     
     return render_template("confirm_email.html", email=current_user.email)
+
+@app.route("/restore_password", methods=['GET', 'POST'])
+def restore_password():
+    if 'email' in request.args:
+        email = request.args['email']
+        user_id = user_service.send_password_restoration_email(email)
+        if user_id is None:
+            flash('Такого користувача не існує!', 'danger')
+            return redirect('/restore_password')
+        return redirect(f"restore_password/confirm?user={user_id}")
+
+    else:
+        return render_template("restore_password.html")
+    
+@app.route("/restore_password/confirm", methods=['GET', 'POST'])
+def comfirm_restore_password():       
+    user_id = request.args['user']
+    if 'token' in request.args:
+        token = request.args['token']
+        if user_service.confirm_email_token_1(user_id, token):
+            return redirect('/reset_password')
+        else:
+            flash('Невірний токен підтвердження!', 'danger')
+            return redirect(f'/restore_password/confirm?user={user_id}')
+    else:
+        return render_template("confirm_restore_password.html", user_id=user_id)
+
+@login_required
+@app.route("/reset_password", methods=['GET', 'POST'])
+def reset_password():
+    if 'password' in request.form and 'confirm_password' in request.form:
+        password = request.form['password']
+        confirm_password = request.form['confirm_password']
+
+        if password != confirm_password:
+            flash('Паролі не співпадають!', 'danger')
+            return redirect(f'/reset_password')
+        
+        if not re.match(password_pattern, password):
+            flash('Пароль повинен містити мінімум 8 символів, включаючи великі та малі літери, цифри та спеціальні символи.', 'danger')
+            return redirect(f'/reset_password')
+        
+        user_service.reset_password(current_user.id, password)
+        flash('Пароль успішно змінено!', 'success')
+        return redirect('/')
+
+    else:
+        return render_template("reset_password.html")
+
+@app.route("/login/google")
+def login_google():
+    redirect_uri = url_for("google_callback")
+    return google.authorize_redirect(redirect_uri, _external=True)
+
+@app.route("/login/google/callback")
+def google_callback():
+    token = google.authorize_access_token() 
+    user_info = google.get("userinfo").json()
+
+    return redirect("/")
