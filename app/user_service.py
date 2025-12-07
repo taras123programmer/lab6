@@ -17,7 +17,7 @@ def register_user(email, password):
     
     password = bcrypt.generate_password_hash(password)
     new_user = User(email=email, password=password, is_confirmed=False)
-    db.session.add(new_user)    
+    db.session.add(new_user)
     db.session.commit()
 
     confirm_email(new_user)
