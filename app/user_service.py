@@ -1,7 +1,7 @@
 import base64
-
-from flask import abort
-from app.models import AuthToken, User
+from datetime import datetime
+from flask import abort, request
+from app.models import AuthToken, FailLogin, LoginHistory, User
 from . import db, login_manager, bcrypt
 import flask_login
 from captcha.image import ImageCaptcha
@@ -70,11 +70,35 @@ def login_user(email, password):
     user = User.query.filter_by(email=email).first()
     if not user:
         return 'Такого користувача не існує!', 'danger'
+    
+    failLogin = FailLogin.query.filter_by(user_id=user.id).first()
+    if failLogin:
+        if failLogin.attempts >= 3 and failLogin.last_time.timestamp() + 5*60 > datetime.now().timestamp():
+            db.session.commit()
+            return 'Заблоковано через надто багато невдалих спроб входу. Спробуйте пізніше.', 'danger'
+        db.session.commit()
+    
+    ip = request.remote_addr    
     if bcrypt.check_password_hash(user.password, password):
         flask_login.login_user(user)
+        db.session.add(LoginHistory(user_id=user.id, login_time=datetime.now(), status=True, ip_adress=ip))
+        if failLogin:
+            db.session.delete(failLogin)
+        db.session.commit()
         return 'Вхід успішний!', 'success'
+    
     else:
+        db.session.add(LoginHistory(user_id=user.id, login_time=datetime.now(), status=False, ip_adress=ip))
+        if not failLogin:
+            failLogin = FailLogin(user_id=user.id, last_time=datetime.now(), attempts=1)
+            db.session.add(failLogin)
+        else:
+            failLogin.attempts += 1
+            failLogin.last_time = datetime.now()
+        db.session.commit()
+
         return 'Неправильний логін або пароль!', 'danger'
+
 
 def create_captcha():
     random_text = ''.join(random.choices('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', k=5))
