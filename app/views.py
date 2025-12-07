@@ -136,14 +136,3 @@ def reset_password():
     else:
         return render_template("reset_password.html")
 
-@app.route("/login/google")
-def login_google():
-    redirect_uri = url_for("google_callback")
-    return google.authorize_redirect(redirect_uri, _external=True)
-
-@app.route("/login/google/callback")
-def google_callback():
-    token = google.authorize_access_token() 
-    user_info = google.get("userinfo").json()
-
-    return redirect("/")

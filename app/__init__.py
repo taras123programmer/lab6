@@ -17,15 +17,6 @@ migrate = Migrate()
 login_manager = LoginManager()
 bcrypt = Bcrypt()
 oauth = OAuth()
-google = oauth.register(
-        name="google",
-        client_id="",
-        client_secret="",
-        access_token_url="https://oauth2.googleapis.com/token",
-        authorize_url="https://accounts.google.com/o/oauth2/auth",
-        api_base_url="https://www.googleapis.com/oauth2/v1/",
-        client_kwargs={"scope": "openid email profile"},
-    )
 
 def create_app():
     app = Flask(__name__, template_folder="templates")
